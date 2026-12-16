@@ -1,0 +1,75 @@
+#!/bin/bash
+
+# Play the UAC sound silently in the background without opening a window
+ffplay -nodisp -autoexit -loglevel quiet "$HOME/Downloads/windows-10-user-account-control.oga" >/dev/null 2>&1 &
+
+# Helper function to crop an avatar into a transparent circle (like the login screen)
+make_circle_avatar() {
+    local SRC_IMG="$1"
+    local OUT_IMG="/tmp/uac_avatar_$USER.png"
+
+    if [ -f "$SRC_IMG" ] && command -v convert >/dev/null 2>&1; then
+        convert "$SRC_IMG" -resize 96x96^ -gravity center -extent 96x96 \
+            \( +clone -alpha extract -draw 'fill black polygon 0,0 0,96 96,96 96,0 fill white circle 48,48 48,0' \) \
+            -alpha off -compose CopyOpacity -composite "$OUT_IMG" 2>/dev/null
+        echo "$OUT_IMG"
+    elif [ -f "$SRC_IMG" ]; then
+        echo "$SRC_IMG"
+    else
+        echo "avatar-default"
+    fi
+}
+
+# Check if the current user is in the 'sudo' (Administrator) group
+if groups "$USER" | grep -q "\bsudo\b"; then
+    
+    # --- ADMINISTRATOR FLOW (Yes/No UAC Prompt) ---
+    ADMIN_ICON=$(make_circle_avatar "/var/lib/AccountsService/icons/$USER")
+
+    zenity --question \
+      --title="User Account Control" \
+      --icon-name="$ADMIN_ICON" \
+      --window-icon="$ADMIN_ICON" \
+      --text="Do you want to allow this app to make changes to your device?\n\nProgram: Ubuntu Terminal (Ptyxis)\nApp from Verified Publisher: Canonical\nAccount Type: Administrator" \
+      --ok-label="Yes" \
+      --cancel-label="No" \
+      --width=380
+
+    if [ $? -eq 0 ]; then
+        ptyxis
+    else
+        exit 1
+    fi
+
+else
+
+    # --- STANDARD USER FLOW (Windows-Style UAC Password Prompt with Circular Picture) ---
+    ADMIN_USER="YOUR_ADMIN_USERNAME"
+    ADMIN_ICON=$(make_circle_avatar "/var/lib/AccountsService/icons/$ADMIN_USER")
+
+    PASSWORD=$(zenity --forms \
+      --title="User Account Control" \
+      --window-icon="$ADMIN_ICON" \
+      --text="Do you want to allow this app to make changes to your device?\n\nProgram: Ubuntu Terminal (Ptyxis)\nAdministrator: $ADMIN_USER" \
+      --add-password="Password" \
+      --ok-label="Yes" \
+      --cancel-label="No" \
+      --width=380)
+
+    # Exit if the user clicked No/Cancel or left it blank
+    if [ $? -ne 0 ] || [ -z "$PASSWORD" ]; then
+        exit 1
+    fi
+
+    # Verify the administrator password using 'su', then launch Ptyxis in the current session
+    if printf '%s\n' "$PASSWORD" | su - "$ADMIN_USER" -c "exit" >/dev/null 2>&1; then
+        ptyxis &
+    else
+        zenity --error \
+          --title="User Account Control" \
+          --window-icon="dialog-error" \
+          --text="The administrator password you entered is incorrect."
+        exit 1
+    fi
+
+fi
