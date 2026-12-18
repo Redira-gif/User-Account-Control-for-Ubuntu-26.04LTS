@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Play the UAC sound silently in the background without opening a window
-ffplay -nodisp -autoexit -loglevel quiet "$HOME/Downloads/windows-10-user-account-control.oga" >/dev/null 2>&1 &
+# Copy "ffplay -nodisp -autoexit -loglevel quiet "$HOME/PATH/TO/YOUR/FILE/" >/dev/null 2>&1 &" REPLACE PATH/TO/YOUR/FILE/ WITH YOUR REAL FILE PATH
 
 # Helper function to crop an avatar into a transparent circle (like the login screen)
 make_circle_avatar() {
